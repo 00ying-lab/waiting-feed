@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Waiting Feed</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#000;display:flex;justify-content:center;align-items:center;min-height:100vh;overflow:hidden}
+.phone{width:393px;height:852px;background:#0D0D0D;border-radius:32px;overflow:hidden;position:relative;box-shadow:0 0 0 1px #333}
+@media (max-width:500px){.phone{width:100vw;height:100vh;border-radius:0;box-shadow:none}}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.active{display:flex}
+
+/* Splash */
+#splash{justify-content:center;align-items:center;gap:12px}
+#splash .icon{font-size:64px}
+#splash h1{font-size:24px;font-weight:700;color:#F5F5F5}
+#splash p{font-size:14px;color:#9CA3AF}
+
+/* Login */
+#login{justify-content:center;align-items:center;gap:20px;padding:40px}
+#login .icon{font-size:48px}
+#login h1{font-size:24px;font-weight:700;color:#F5F5F5}
+#login input{width:327px;height:48px;border-radius:8px;border:none;background:#1A1A1A;color:#F5F5F5;padding:0 16px;font-size:15px;outline:none}
+#login input::placeholder{color:#6B7280}
+#login button{width:327px;height:48px;border-radius:8px;border:none;background:#3B82F6;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+#login .hint{font-size:13px;color:#6B7280}
+
+/* Feed */
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;height:56px;z-index:5}
+.channel-btn{background:#1A1A1A;border:none;color:#F5F5F5;padding:8px 16px;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer}
+.fav-header-btn{background:none;border:none;color:#F59E0B;font-size:24px;cursor:pointer}
+.card-area{flex:1;overflow:hidden;padding:12px 25px 0;position:relative}
+.card-strip{display:flex;flex-direction:column;gap:12px;transition:transform .4s cubic-bezier(.25,.46,.45,.94);will-change:transform}
+.card-card{width:100%;background:#1A1A1A;border-radius:12px;padding:24px;flex-shrink:0;cursor:pointer;user-select:none;touch-action:pan-y;display:flex;flex-direction:column;gap:14px}
+.card-card.hiding{opacity:0}
+.card-card .card-header{display:flex;justify-content:space-between;align-items:center}
+.card-card .tag{font-size:11px;font-weight:600;padding:4px 10px;border-radius:12px;display:inline-block}
+.card-card .tag.tech{background:rgba(59,130,246,.18);color:#3B82F6}
+.card-card .tag.business{background:rgba(16,185,129,.18);color:#10B981}
+.card-card .read-time{font-size:13px;color:#9CA3AF}
+.card-card h2{font-size:20px;font-weight:700;color:#F5F5F5;line-height:1.4}
+.card-card .summary{font-size:15px;color:#D1D5DB;line-height:1.5}
+.card-card .source{font-size:13px;color:#9CA3AF}
+.swipe-hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:13px;color:#6B7280;pointer-events:none;z-index:2}
+
+/* Dropdown */
+.dropdown{position:absolute;top:56px;left:20px;background:#1A1A1A;border-radius:12px;overflow:hidden;z-index:20;display:none;min-width:140px}
+.dropdown.open{display:block}
+.dropdown div{padding:14px 20px;font-size:15px;cursor:pointer;color:#9CA3AF}
+.dropdown div.on{color:#F5F5F5;background:#262626}
+
+/* Detail */
+.detail-topbar{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;height:56px}
+.detail-back{background:none;border:none;color:#F5F5F5;font-size:18px;cursor:pointer}
+.detail-fav{background:none;border:none;font-size:22px;cursor:pointer}
+.detail-body{flex:1;padding:0 25px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.detail-body .chips{margin-bottom:12px}
+.detail-body .chips>*{display:inline-block;vertical-align:middle}
+.detail-body .chips .read-time{margin-left:8px}
+.detail-body h2{font-size:24px;font-weight:700;color:#F5F5F5;margin:8px 0 20px;line-height:1.4}
+.detail-body .text{font-size:15px;color:#D1D5DB;line-height:1.75}
+.detail-body .text p{margin-bottom:16px}
+.detail-source{margin-top:24px;padding-top:16px;border-top:1px solid #262626;margin-bottom:40px}
+.detail-source p{font-size:13px;color:#9CA3AF;line-height:1.6}
+
+/* Favorites */
+.fav-topbar{display:flex;align-items:center;gap:16px;padding:16px 20px;height:56px}
+.fav-topbar h2{font-size:17px;font-weight:600;color:#F5F5F5}
+.fav-back{background:none;border:none;color:#F5F5F5;font-size:18px;cursor:pointer}
+.fav-list{flex:1;overflow-y:auto;padding:0 20px;-webkit-overflow-scrolling:touch}
+.fav-row{background:#1A1A1A;border-radius:12px;padding:16px;margin-bottom:12px;cursor:pointer;display:flex;flex-direction:column;gap:8px}
+.fav-row h3{font-size:17px;font-weight:600;color:#F5F5F5}
+.fav-row .preview{font-size:14px;color:#9CA3AF}
+.fav-row .star{text-align:right;font-size:16px}
+.empty-box{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;padding:40px}
+.empty-box .big{font-size:48px}
+.empty-box h3{font-size:17px;font-weight:600;color:#F5F5F5}
+.empty-box p{font-size:14px;color:#9CA3AF;text-align:center}
+.empty-box button{background:#262626;border:none;color:#F5F5F5;padding:12px 24px;border-radius:8px;font-size:14px;cursor:pointer}
+
+/* Toast */
+#toast{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);background:#1A1A1A;color:#F5F5F5;padding:10px 24px;border-radius:20px;font-size:14px;z-index:99;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.visible{opacity:1}
+
+@keyframes heartPop{0%{transform:scale(1)}30%{transform:scale(1.4)}60%{transform:scale(.9)}100%{transform:scale(1)}}
+.heart-pop{animation:heartPop .4s ease}
+</style>
+</head>
+<body>
+
+<div class="phone" id="app">
+
+<!-- ====== Splash ====== -->
+<div class="screen active" id="splash">
+  <div class="icon">⌛</div>
+  <h1>Waiting Feed</h1>
+  <p>等待时，读点好的</p>
+</div>
+
+<!-- ====== Login ====== -->
+<div class="screen" id="login">
+  <div class="icon">⌛</div>
+  <h1>Waiting Feed</h1>
+  <input type="email" placeholder="email@example.com" id="emailInput">
+  <button id="loginBtn">继续</button>
+  <p class="hint">没有密码。输入邮箱即注册。</p>
+</div>
+
+<!-- ====== Feed ====== -->
+<div class="screen" id="feed">
+  <div class="topbar">
+    <button class="channel-btn" id="channelBtn">Tech ▾</button>
+    <button class="fav-header-btn" id="goFavBtn">♥</button>
+  </div>
+  <div class="dropdown" id="dropdown">
+    <div data-ch="tech" class="on">Tech</div>
+    <div data-ch="business">Business</div>
+  </div>
+  <div class="card-area" id="cardArea">
+    <div class="card-strip" id="cardStrip"></div>
+    <div class="swipe-hint" id="swipeHint">↑ 上滑看下一张</div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<!-- ====== Detail ====== -->
+<div class="screen" id="detail">
+  <div class="detail-topbar">
+    <button class="detail-back" id="detailBack">← 返回</button>
+    <button class="detail-fav" id="detailFavBtn">🤍</button>
+  </div>
+  <div class="detail-body" id="detailBody"></div>
+</div>
+
+<!-- ====== Favorites ====== -->
+<div class="screen" id="favorites">
+  <div class="fav-topbar">
+    <button class="fav-back" id="favBack">← 返回</button>
+    <h2>我的收藏</h2>
+  </div>
+  <div class="fav-list" id="favList"></div>
+  <div class="empty-box" id="favEmpty" style="display:none">
+    <div class="big">💛</div>
+    <h3>还没有收藏的卡片</h3>
+    <p>在 Feed 中长按卡片即可收藏</p>
+    <button id="goFeedFromEmpty">去发现更多卡片</button>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ── Supabase ──
+var SUPABASE_URL = 'https://nptgixzcryfujcscwhhg.supabase.co';
+var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5wdGdpeHpjcnlmdWpjc2N3aGhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2NTE1MDMsImV4cCI6MjA5ODIyNzUwM30.vzgNxDJJa3QhOnULev_6pmgRM1wIvplC5rdMBtGcNoA';
+var CARDS = [];
+
+function loadCards(cb){
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', SUPABASE_URL + '/rest/v1/cards?select=*&order=id.asc');
+  xhr.setRequestHeader('apikey', SUPABASE_KEY);
+  xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
+  xhr.setRequestHeader('Accept', 'application/json');
+  xhr.onload = function(){
+    if(xhr.status === 200){
+      var rows = JSON.parse(xhr.responseText);
+      CARDS = rows.map(function(r){
+        return {
+          id: String(r.id),
+          ch: r.channel,
+          t: r.title,
+          s: r.summary,
+          d: r.detail,
+          bk: r.source_book,
+          au: r.source_author,
+          rt: r.read_time_seconds
+        };
+      });
+    }
+    if(cb) cb();
+  };
+  xhr.onerror = function(){ if(cb) cb(); };
+  xhr.send();
+}
+
+// ── State ──
+var channel = 'tech';
+var index = 0; totalShown = 5; isLoading = false;
+var favs = JSON.parse(localStorage.getItem('wf_favs') || '[]');
+var detailId = null;
+var touchStartY = 0;
+var longPressTimer = null;
+var PAGE_SIZE = 5;
+var totalShown = 5;
+var isLoading = false;
+
+function byChannel(){ return CARDS.filter(function(c){ return c.ch === channel; }); }
+function visiblePool(){ return byChannel().slice(0, totalShown); }
+function hasMore(){ return totalShown < byChannel().length; }
+function findCard(id){ for(var i = 0; i < CARDS.length; i++){ if(CARDS[i].id === id) return CARDS[i]; } return null; }
+function isFav(id){ return favs.indexOf(id) !== -1; }
+function toggleFav(id){
+  var i = favs.indexOf(id);
+  if(i === -1){ favs.push(id); } else { favs.splice(i, 1); }
+  localStorage.setItem('wf_favs', JSON.stringify(favs));
+}
+function go(id){
+  var ss = document.querySelectorAll('.screen');
+  for(var i = 0; i < ss.length; i++) ss[i].classList.remove('active');
+  document.getElementById(id).classList.add('active');
+}
+function toast(msg){
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('visible');
+  clearTimeout(t._t);
+  t._t = setTimeout(function(){ t.classList.remove('visible'); }, 2000);
+}
+
+// ── Flow ──
+setTimeout(function(){ go('login'); }, 2000);
+
+document.getElementById('loginBtn').addEventListener('click', function(){
+  if(CARDS.length === 0){
+    loadCards(function(){
+      go('feed');
+      renderFeed();
+    });
+  } else {
+    go('feed');
+    renderFeed();
+  }
+});
+
+// ── Feed ──
+function renderFeed(){
+  var strip = document.getElementById('cardStrip');
+  strip.innerHTML = '';
+  var pool = visiblePool();
+  var allPool = byChannel();
+  if(allPool.length === 0){
+    strip.innerHTML = '<div style="text-align:center;padding:120px 0;color:#9CA3AF;font-size:14px">加载中…</div>';
+    return;
+  }
+  if(index >= pool.length) index = Math.max(0, pool.length - 1);
+
+  // build visible cards
+  for(var i = 0; i < pool.length; i++){
+    strip.appendChild(buildCardEl(pool[i]));
+  }
+
+  // loading indicator card (if more available)
+  if(hasMore() && !isLoading){
+    var loadEl = document.createElement('div');
+    loadEl.className = 'card-card';
+    loadEl.style.cssText = 'opacity:0.5;text-align:center;padding:60px 24px';
+    loadEl.innerHTML = '<div style="font-size:28px;margin-bottom:8px">⬇</div><p style="color:#9CA3AF;font-size:14px">上滑加载更多</p>';
+    strip.appendChild(loadEl);
+  }
+
+  // end indicator
+  if(!hasMore() && pool.length > 0){
+    var endEl = document.createElement('div');
+    endEl.className = 'card-card';
+    endEl.style.cssText = 'opacity:0.3;text-align:center;padding:40px 24px';
+    endEl.innerHTML = '<p style="color:#9CA3AF;font-size:13px">已经到底了 👋<br>继续写代码吧</p>';
+    strip.appendChild(endEl);
+  }
+
+  // position
+  var firstCard = strip.querySelector('.card-card');
+  if(firstCard){
+    var step = firstCard.offsetHeight + 12;
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateY(-' + (index * step) + 'px)';
+  }
+  document.getElementById('swipeHint').style.display = 'block';
+}
+
+function buildCardEl(c){
+  var el = document.createElement('div');
+  el.className = 'card-card';
+  el.setAttribute('data-id', c.id);
+  el.innerHTML =
+    '<div class="card-header">' +
+      '<span class="tag ' + c.ch + '">' + (c.ch === 'tech' ? 'Tech' : 'Business') + '</span>' +
+      '<span class="read-time">- ' + c.rt + 's</span>' +
+    '</div>' +
+    '<h2>' + c.t + '</h2>' +
+    '<p class="summary">' + c.s + '</p>' +
+    '<p class="source">- ' + c.bk + '</p>';
+  el.addEventListener('click', function(e){ openDetail(this.getAttribute('data-id')); });
+  el.addEventListener('touchstart', function(e){
+    touchStartY = e.touches[0].clientY;
+    clearTimeout(longPressTimer);
+    var self = this;
+    longPressTimer = setTimeout(function(){
+      toggleFav(self.getAttribute('data-id'));
+      toast('已收藏');
+    }, 600);
+  }, {passive: false});
+  el.addEventListener('touchmove', function(e){
+    if(Math.abs(e.touches[0].clientY - touchStartY) > 10) clearTimeout(longPressTimer);
+  }, {passive: false});
+  el.addEventListener('touchend', function(e){
+    clearTimeout(longPressTimer);
+    var dy = e.changedTouches[0].clientY - touchStartY;
+    if(dy < -50){ swipeUp(); }
+    else if(dy > 50){ swipeDown(); }
+  });
+  return el;
+}
+
+function swipeUp(){
+  var pool = visiblePool();
+  if(index >= pool.length - 1){
+    // at the end of visible cards — load more if available
+    if(hasMore() && !isLoading) loadMore();
+    return;
+  }
+  index++;
+  slideTo(index);
+  // preload more when 2 cards from the end
+  if(index >= pool.length - 2 && hasMore() && !isLoading){
+    loadMore();
+  }
+}
+
+function loadMore(){
+  isLoading = true;
+  // show loading briefly then expand
+  var oldTotal = totalShown;
+  setTimeout(function(){
+    totalShown = Math.min(totalShown + PAGE_SIZE, byChannel().length);
+    isLoading = false;
+    renderFeed();
+    // slide back to same index
+    slideTo(index);
+  }, 800);
+}
+
+function swipeDown(){
+  if(index <= 0) return;
+  index--;
+  slideTo(index);
+}
+
+function slideTo(i){
+  var strip = document.getElementById('cardStrip');
+  var firstCard = strip.querySelector('.card-card');
+  if(!firstCard) return;
+  var step = firstCard.offsetHeight + 12;
+  strip.style.transition = 'transform .4s cubic-bezier(.25,.46,.45,.94)';
+  strip.style.transform = 'translateY(-' + (i * step) + 'px)';
+}
+
+// ── Detail ──
+function openDetail(id){
+  detailId = id;
+  var c = findCard(id);
+  if(!c) return;
+  document.getElementById('detailFavBtn').textContent = isFav(id) ? '🧡' : '🤍';
+  document.getElementById('detailBody').innerHTML =
+    '<div class="chips">' +
+      '<span class="tag ' + c.ch + '">' + (c.ch === 'tech' ? 'Tech' : 'Business') + '</span>' +
+      '<span class="read-time">- ' + c.rt + 's</span>' +
+    '</div>' +
+    '<h2>' + c.t + '</h2>' +
+    '<div class="text">' + c.d + '</div>' +
+    '<div class="detail-source">' +
+      '<p>- ' + c.bk + '</p>' +
+      '<p>- ' + c.au + '</p>' +
+    '</div>';
+  go('detail');
+}
+
+document.getElementById('detailBack').addEventListener('click', function(){
+  go('feed');
+});
+
+document.getElementById('detailFavBtn').addEventListener('click', function(){
+  if(!detailId) return;
+  toggleFav(detailId);
+  document.getElementById('detailFavBtn').textContent = isFav(detailId) ? '🧡' : '🤍';
+});
+
+// ── Favorites ──
+function showFavs(){
+  var list = document.getElementById('favList');
+  var empty = document.getElementById('favEmpty');
+  var all = CARDS.filter(function(c){ return isFav(c.id); });
+
+  if(all.length === 0){
+    list.style.display = 'none';
+    empty.style.display = 'flex';
+  } else {
+    list.style.display = 'block';
+    empty.style.display = 'none';
+    var h = '';
+    for(var i = 0; i < all.length; i++){
+      var c = all[i];
+      h +=
+        '<div class="fav-row" data-fid="' + c.id + '">' +
+          '<div class="card-header">' +
+            '<span class="tag ' + c.ch + '">' + (c.ch === 'tech' ? 'Tech' : 'Business') + '</span>' +
+            '<span class="read-time">- ' + c.rt + 's</span>' +
+          '</div>' +
+          '<h3>' + c.t + '</h3>' +
+          '<p class="preview">' + c.s.slice(0, 60) + '</p>' +
+          '<div class="star">x</div>' +
+        '</div>';
+    }
+    list.innerHTML = h;
+    var rows = list.querySelectorAll('.fav-row');
+    for(var j = 0; j < rows.length; j++){
+      rows[j].addEventListener('click', function(){
+        openDetail(this.getAttribute('data-fid'));
+      });
+    }
+  }
+}
+
+document.getElementById('goFavBtn').addEventListener('click', function(){
+  go('favorites');
+  showFavs();
+});
+
+document.getElementById('favBack').addEventListener('click', function(){
+  go('feed');
+  renderFeed();
+});
+
+document.getElementById('goFeedFromEmpty').addEventListener('click', function(){
+  go('feed');
+  renderFeed();
+});
+
+// ── Channel ──
+document.getElementById('channelBtn').addEventListener('click', function(){
+  document.getElementById('dropdown').classList.toggle('open');
+});
+
+var ddItems = document.querySelectorAll('#dropdown div');
+for(var i = 0; i < ddItems.length; i++){
+  ddItems[i].addEventListener('click', function(){
+    channel = this.getAttribute('data-ch');
+    index = 0; totalShown = 5; isLoading = false;
+    document.getElementById('channelBtn').textContent = (channel === 'tech' ? 'Tech' : 'Business') + ' -';
+    var its = document.querySelectorAll('#dropdown div');
+    for(var k = 0; k < its.length; k++) its[k].classList.remove('on');
+    this.classList.add('on');
+    document.getElementById('dropdown').classList.remove('open');
+    renderFeed();
+  });
+}
+
+// ── Keyboard ──
+document.addEventListener('keydown', function(e){
+  if(e.key === 'ArrowUp') swipeUp();
+  if(e.key === 'ArrowDown') swipeDown();
+  if(e.key === 't'){ channel = 'tech'; index = 0; renderFeed(); }
+  if(e.key === 'b'){ channel = 'business'; index = 0; renderFeed(); }
+  if(e.key === 'f'){ go('favorites'); showFavs(); }
+  if(e.key === 'Escape'){ go('feed'); renderFeed(); }
+});
+</script>
+</body>
+</html>
